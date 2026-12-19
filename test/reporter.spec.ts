@@ -120,6 +120,29 @@ describe('reporter', () => {
     expect(out).not.toContain('No drift found.');
   });
 
+  it('distinguishes no invocations from a flagless example with strict findings', () => {
+    const report: DriftReport = {
+      ...sampleDriftReport,
+      coverage: { checkedFlags: 0, checkedExamples: 0, docsTotal: 1, docsWithZeroMatches: 1 },
+      summary: {
+        ...sampleDriftReport.summary,
+        total: 1,
+        phantomSubcommands: 0,
+        phantomFlags: 0,
+        verifiable: 0,
+      },
+      findings: sampleDriftReport.findings.filter((item) => item.kind === 'undocumented-flag'),
+    };
+    const out = formatTextReport(report, { color: false });
+    expect(out).toContain('+ [<root>] --config');
+    expect(out).toContain('Nothing to check: no CLI invocations found in docs');
+    expect(out).toContain('Drift summary: 1 issue');
+
+    report.coverage.checkedExamples = 1;
+    report.coverage.docsWithZeroMatches = 0;
+    expect(formatTextReport(report, { color: false })).not.toContain('Nothing to check');
+  });
+
   it('prints "Nothing to check: no CLI invocations found in docs" when coverage is zero', () => {
     const report: DriftReport = {
       ...sampleDriftReport,
