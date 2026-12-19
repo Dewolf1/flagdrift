@@ -111,7 +111,7 @@ jobs:
         with:
           node-version: 20
       - run: npm ci && npm run build
-      - uses: YOUR_ORG/flagdrift@v0.1.0
+      - uses: Dewolf1/flagdrift@v0.1.0
         with:
           cli: ./bin/mytool
           docs: |
