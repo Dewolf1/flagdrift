@@ -1,0 +1,71 @@
+name: flagdrift
+description: Fail CI when Markdown documentation disagrees with what your CLI actually accepts.
+
+# NOTE: This action intentionally does NOT expose `--run`.
+# `--run` is NOT a sandbox and executes commands from Markdown on the host runner.
+# Never invoke `flagdrift --run` on pull requests from forks or untrusted repositories.
+
+inputs:
+  cli:
+    description: Target CLI executable or command (for example "./bin/mytool" or "node ./dist/cli.js").
+    required: true
+  docs:
+    description: Markdown file(s) or director(ies) to scan, separated by newlines or spaces.
+    required: true
+  strict:
+    description: Also report undocumented flags missing from all scanned markdown.
+    required: false
+    default: 'false'
+  lenient:
+    description: Report missing flags as non-failing "unverifiable" when the CLI short-circuits on --help.
+    required: false
+    default: 'false'
+  fail-on-unverified:
+    description: Exit 1 when any flag is unverifiable (used with lenient mode).
+    required: false
+    default: 'false'
+  require-coverage:
+    description: Exit 2 when zero CLI invocations are found in scanned docs.
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Run flagdrift
+      shell: bash
+      env:
+        INPUT_CLI: ${{ inputs.cli }}
+        INPUT_DOCS: ${{ inputs.docs }}
+        INPUT_STRICT: ${{ inputs.strict }}
+        INPUT_LENIENT: ${{ inputs.lenient }}
+        INPUT_FAIL_ON_UNVERIFIED: ${{ inputs.fail-on-unverified }}
+        INPUT_REQUIRE_COVERAGE: ${{ inputs.require-coverage }}
+      run: |
+        set -euo pipefail
+        args=(--cli "$INPUT_CLI")
+        while IFS= read -r token; do
+          [[ -z "$token" ]] && continue
+          args+=(--docs "$token")
+        done < <(printf '%s\n' "$INPUT_DOCS" | tr ' ' '\n')
+
+        if [[ "$INPUT_STRICT" == "true" ]]; then
+          args+=(--strict)
+        fi
+        if [[ "$INPUT_LENIENT" == "true" ]]; then
+          args+=(--lenient)
+        fi
+        if [[ "$INPUT_FAIL_ON_UNVERIFIED" == "true" ]]; then
+          args+=(--fail-on-unverified)
+        fi
+        if [[ "$INPUT_REQUIRE_COVERAGE" == "true" ]]; then
+          args+=(--require-coverage)
+        fi
+
+        if [[ ! -f "$GITHUB_ACTION_PATH/dist/cli.js" ]]; then
+          npm --prefix "$GITHUB_ACTION_PATH" ci --no-audit --no-fund
+          npm --prefix "$GITHUB_ACTION_PATH" run build
+        fi
+
+        node "$GITHUB_ACTION_PATH/dist/cli.js" "${args[@]}"
+

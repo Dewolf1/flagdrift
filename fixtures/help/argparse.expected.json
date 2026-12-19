@@ -1,0 +1,18 @@
+{
+  "source": "python3 argparse.ArgumentParser.print_help() (Python 3.14.7)",
+  "hasSubcommandSection": true,
+  "subcommands": [
+    { "name": "build", "aliases": [] },
+    { "name": "check", "aliases": [] }
+  ],
+  "flags": [
+    { "canonical": "--help", "flags": ["-h", "--help"], "takesValue": false, "isMeta": true },
+    { "canonical": "--output", "flags": ["-o", "--output"], "takesValue": true, "isMeta": false },
+    { "canonical": "--verbose", "flags": ["-v", "--verbose"], "takesValue": false, "isMeta": false },
+    { "canonical": "--color", "flags": ["--color", "--no-color"], "takesValue": false, "isMeta": false },
+    { "canonical": "--config", "flags": ["-c", "--config"], "takesValue": true, "isMeta": false },
+    { "canonical": "--count", "flags": ["-n", "--count"], "takesValue": true, "isMeta": false },
+    { "canonical": "--version", "flags": ["--version"], "takesValue": false, "isMeta": true }
+  ]
+}
+

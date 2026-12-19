@@ -1,0 +1,19 @@
+usage: demo [-h] [-o FILE] [-v] [--color | --no-color] [-c CONFIG] [-n COUNT]
+            [--version]
+            {build,check} ...
+
+Demo CLI using Python argparse.
+
+options:
+  -h, --help           show this help message and exit
+  -o, --output FILE    write output to FILE
+  -v, --verbose        enable verbose logging
+  --color, --no-color  toggle ANSI color
+  -c, --config CONFIG  path to configuration file
+  -n, --count COUNT    number of iterations
+  --version            show program's version number and exit
+
+commands:
+  {build,check}
+    build              build the project
+    check              validate the project

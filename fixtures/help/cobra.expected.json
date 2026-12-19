@@ -1,0 +1,24 @@
+{
+  "source": "gh pr list --help (Go spf13/cobra)",
+  "hasSubcommandSection": false,
+  "subcommands": [],
+  "flags": [
+    { "canonical": "--app", "flags": ["--app"], "takesValue": true, "isMeta": false },
+    { "canonical": "--assignee", "flags": ["-a", "--assignee"], "takesValue": true, "isMeta": false },
+    { "canonical": "--author", "flags": ["-A", "--author"], "takesValue": true, "isMeta": false },
+    { "canonical": "--base", "flags": ["-B", "--base"], "takesValue": true, "isMeta": false },
+    { "canonical": "--draft", "flags": ["-d", "--draft"], "takesValue": false, "isMeta": false },
+    { "canonical": "--head", "flags": ["-H", "--head"], "takesValue": true, "isMeta": false },
+    { "canonical": "--jq", "flags": ["-q", "--jq"], "takesValue": true, "isMeta": false },
+    { "canonical": "--json", "flags": ["--json"], "takesValue": true, "isMeta": false },
+    { "canonical": "--label", "flags": ["-l", "--label"], "takesValue": true, "isMeta": false },
+    { "canonical": "--limit", "flags": ["-L", "--limit"], "takesValue": true, "isMeta": false },
+    { "canonical": "--search", "flags": ["-S", "--search"], "takesValue": true, "isMeta": false },
+    { "canonical": "--state", "flags": ["-s", "--state"], "takesValue": true, "isMeta": false },
+    { "canonical": "--template", "flags": ["-t", "--template"], "takesValue": true, "isMeta": false },
+    { "canonical": "--web", "flags": ["-w", "--web"], "takesValue": false, "isMeta": false },
+    { "canonical": "--help", "flags": ["--help"], "takesValue": false, "isMeta": true },
+    { "canonical": "--repo", "flags": ["-R", "--repo"], "takesValue": true, "isMeta": false }
+  ]
+}
+

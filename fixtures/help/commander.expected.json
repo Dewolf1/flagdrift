@@ -1,0 +1,19 @@
+{
+  "source": "commander Command.outputHelp() (node + commander)",
+  "hasSubcommandSection": true,
+  "subcommands": [
+    { "name": "build", "aliases": ["b"] },
+    { "name": "check", "aliases": [] },
+    { "name": "help", "aliases": [] }
+  ],
+  "flags": [
+    { "canonical": "--version", "flags": ["-V", "--version"], "takesValue": false, "isMeta": true },
+    { "canonical": "--output", "flags": ["-o", "--output"], "takesValue": true, "isMeta": false },
+    { "canonical": "--verbose", "flags": ["-v", "--verbose"], "takesValue": false, "isMeta": false },
+    { "canonical": "--no-color", "flags": ["--no-color"], "takesValue": false, "isMeta": false },
+    { "canonical": "--config", "flags": ["-c", "--config"], "takesValue": true, "isMeta": false },
+    { "canonical": "--port", "flags": ["-p", "--port"], "takesValue": true, "isMeta": false },
+    { "canonical": "--help", "flags": ["-h", "--help"], "takesValue": false, "isMeta": true }
+  ]
+}
+

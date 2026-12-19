@@ -1,0 +1,10 @@
+{
+  "helpFixture": "../help/commander.txt",
+  "cliName": "demo",
+  "strict": true,
+  "exitCode": 1,
+  "phantomFlags": [],
+  "undocumentedFlags": ["--config", "--no-color", "--port"],
+  "phantomSubcommands": []
+}
+

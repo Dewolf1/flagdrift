@@ -1,0 +1,44 @@
+{
+  "name": "flagdrift",
+  "version": "0.1.0",
+  "description": "Fail CI when Markdown docs disagree with what a CLI actually accepts.",
+  "keywords": [
+    "cli",
+    "docs",
+    "markdown",
+    "ci",
+    "drift",
+    "flags",
+    "help",
+    "verification"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YOUR_ORG/flagdrift.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "flagdrift": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "action.yml"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "test": "npm run build && vitest run",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.0",
+    "vitest": "^5.1.2"
+  },
+  "license": "MIT"
+}

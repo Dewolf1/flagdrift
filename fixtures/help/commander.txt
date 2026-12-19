@@ -1,0 +1,17 @@
+Usage: demo [options] [command]
+
+Demo CLI using Commander.
+
+Options:
+  -V, --version        output the version number
+  -o, --output <file>  write output to file
+  -v, --verbose        enable verbose logging
+  --no-color           disable ANSI color
+  -c, --config [path]  path to configuration file
+  -p, --port <number>  port to listen on (default: "3000")
+  -h, --help           display help for command
+
+Commands:
+  build|b [options]    build the project
+  check [options]      validate the project
+  help [command]       display help for command
