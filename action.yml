@@ -10,7 +10,7 @@ inputs:
     description: Target CLI executable or command (for example "./bin/mytool" or "node ./dist/cli.js").
     required: true
   docs:
-    description: Markdown file(s) or director(ies) to scan, separated by newlines or spaces.
+    description: Markdown file(s) or director(ies) to scan, one path per line (spaces within a path are preserved).
     required: true
   strict:
     description: Also report undocumented flags missing from all scanned markdown.
@@ -44,10 +44,13 @@ runs:
       run: |
         set -euo pipefail
         args=(--cli "$INPUT_CLI")
-        while IFS= read -r token; do
-          [[ -z "$token" ]] && continue
-          args+=(--docs "$token")
-        done < <(printf '%s\n' "$INPUT_DOCS" | tr ' ' '\n')
+        while IFS= read -r line || [[ -n "$line" ]]; do
+          line="${line%$'\r'}"
+          line="${line#"${line%%[![:space:]]*}"}"
+          line="${line%"${line##*[![:space:]]}"}"
+          [[ -z "$line" ]] && continue
+          args+=(--docs "$line")
+        done <<< "$INPUT_DOCS"
 
         if [[ "$INPUT_STRICT" == "true" ]]; then
           args+=(--strict)
