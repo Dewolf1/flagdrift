@@ -122,8 +122,28 @@ function splitShellSegments(line: string): string[] {
       continue;
     }
 
-    if (ch === ';' || ch === '|' || ch === '&') {
+    if (ch === ';') {
       flush();
+      continue;
+    }
+
+    if (ch === '|') {
+      const prev = i > 0 ? line[i - 1] : undefined;
+      if (prev === '>') {
+        current += ch;
+      } else {
+        flush();
+      }
+      continue;
+    }
+
+    if (ch === '&') {
+      const prev = i > 0 ? line[i - 1] : undefined;
+      if (prev === '>' || prev === '<' || next === '>') {
+        current += ch;
+      } else {
+        flush();
+      }
       continue;
     }
 
@@ -137,6 +157,122 @@ function splitShellSegments(line: string): string[] {
 
   flush();
   return segments;
+}
+
+/**
+ * Strips unquoted shell redirection operators (e.g. >, >>, 2>, 2>&1, &>, <)
+ * and their targets from a command segment while leaving quoted arguments
+ * and <placeholder> tokens intact.
+ */
+function stripShellRedirections(segment: string): string {
+  let out = '';
+  let quote: "'" | '"' | null = null;
+  let i = 0;
+
+  const consumeWord = (start: number): number => {
+    let j = start;
+    let q: "'" | '"' | null = null;
+    while (j < segment.length) {
+      const c = segment[j];
+      if (c === undefined) break;
+      if (q === "'") {
+        if (c === "'") q = null;
+        j += 1;
+        continue;
+      }
+      if (q === '"') {
+        if (c === '\\' && j + 1 < segment.length) {
+          j += 2;
+          continue;
+        }
+        if (c === '"') q = null;
+        j += 1;
+        continue;
+      }
+      if (c === '\\' && j + 1 < segment.length) {
+        j += 2;
+        continue;
+      }
+      if (c === "'" || c === '"') {
+        q = c;
+        j += 1;
+        continue;
+      }
+      if (/\s/.test(c)) break;
+      j += 1;
+    }
+    return j;
+  };
+
+  while (i < segment.length) {
+    const ch = segment[i];
+    if (ch === undefined) break;
+
+    if (quote === "'") {
+      out += ch;
+      if (ch === "'") quote = null;
+      i += 1;
+      continue;
+    }
+
+    if (quote === '"') {
+      out += ch;
+      if (ch === '\\' && i + 1 < segment.length) {
+        out += segment[i + 1] ?? '';
+        i += 2;
+        continue;
+      }
+      if (ch === '"') quote = null;
+      i += 1;
+      continue;
+    }
+
+    if (ch === '\\' && i + 1 < segment.length) {
+      out += ch;
+      out += segment[i + 1] ?? '';
+      i += 2;
+      continue;
+    }
+
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      out += ch;
+      i += 1;
+      continue;
+    }
+
+    const atWordStart = i === 0 || /\s/.test(segment[i - 1] ?? '');
+    const rest = segment.slice(i);
+
+    const redirMatch = atWordStart
+      ? /^(?:\d+(?:>>|>\||>&|>|<<<|<<-|<<|<&|<>|<)|&>>|&>|>>|>\||>&|>|<<<|<<-|<<|<&|<>|<)/.exec(rest)
+      : /^(?:&>>|&>|>>|>\||>&|>|<<<|<<-|<<|<&|<>|<)/.exec(rest);
+
+    if (redirMatch) {
+      const op = redirMatch[0];
+      const placeholderMatch = op === '<' ? /^<[^<>\s]+>(?=$|\s)/.exec(rest) : null;
+      if (placeholderMatch) {
+        out += placeholderMatch[0];
+        i += placeholderMatch[0].length;
+        continue;
+      }
+
+      i += op.length;
+      while (i < segment.length && /\s/.test(segment[i] ?? '')) {
+        i += 1;
+      }
+      i = consumeWord(i);
+      if (out.length > 0 && !/\s$/.test(out)) {
+        out += ' ';
+      }
+      continue;
+    }
+
+    out += ch;
+    i += 1;
+  }
+
+  return out.trim();
 }
 
 function matchRunnerPrefixLength(tokens: string[]): number {
@@ -198,7 +334,7 @@ export function extractCliCommands(blocks: FencedBlock[], cliSpec: CliSpec): Log
 
       const segments = splitShellSegments(text);
       for (const segment of segments) {
-        const tokens = tokenizeWords(segment);
+        const tokens = tokenizeWords(stripShellRedirections(segment));
         if (tokens.length === 0) continue;
 
         let envEnd = 0;

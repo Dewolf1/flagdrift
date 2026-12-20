@@ -83,6 +83,30 @@ describe('extractCliCommands', () => {
     expect(cmds).toHaveLength(1);
     expect(cmds[0]?.tokens).toEqual(['mytool', '--verbose']);
   });
+
+  it('strips unquoted shell redirections while preserving quoted < / > and placeholders', () => {
+    const md = [
+      '```sh',
+      'mytool --help > out.txt',
+      'mytool build >> build.log 2>&1',
+      'mytool check < input.txt 2> err.log',
+      'mytool --msg "a > b" --filter \'x < y\' --out <file>',
+      'mytool --verbose >"quoted file.txt" --strict',
+      'mytool run &> all.log',
+      '```',
+    ].join('\n');
+
+    const blocks = extractFencedBlocks('README.md', md);
+    const cmds = extractCliCommands(blocks, spec);
+
+    expect(cmds).toHaveLength(6);
+    expect(cmds[0]?.tokens).toEqual(['mytool', '--help']);
+    expect(cmds[1]?.tokens).toEqual(['mytool', 'build']);
+    expect(cmds[2]?.tokens).toEqual(['mytool', 'check']);
+    expect(cmds[3]?.tokens).toEqual(['mytool', '--msg', 'a > b', '--filter', 'x < y', '--out', '<file>']);
+    expect(cmds[4]?.tokens).toEqual(['mytool', '--verbose', '--strict']);
+    expect(cmds[5]?.tokens).toEqual(['mytool', 'run']);
+  });
 });
 
 describe('token classifiers', () => {
