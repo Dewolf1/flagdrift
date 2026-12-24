@@ -81,8 +81,11 @@ export function formatTextReport(
   const { coverage } = normalized;
   const coverageLine = `Checked ${coverage.checkedFlags} flag${coverage.checkedFlags === 1 ? '' : 's'} in ${coverage.checkedExamples} example${coverage.checkedExamples === 1 ? '' : 's'}.`;
 
-  if (coverage.checkedFlags === 0 && coverage.checkedExamples === 0 && normalized.findings.length === 0) {
-    return `${header}\n${paint(coverageLine, '2', color)}\n${paint('Nothing to check: no CLI invocations found in docs', '33', color)}\n`;
+  const coverageLines = [paint(coverageLine, '2', color)];
+  if (coverage.checkedFlags === 0 && coverage.checkedExamples === 0) {
+    coverageLines.push(paint('Nothing to check: no CLI invocations found in docs', '33', color));
+    // Strict mode can still report flags missing from the documentation.
+    if (normalized.findings.length === 0) return [header, ...coverageLines, ''].join('\n');
   }
 
   if (normalized.findings.length === 0) {
@@ -93,7 +96,8 @@ export function formatTextReport(
     const suffix = normalized.ranExamples
       ? ''
       : paint('  (examples skipped; pass --run to execute)', '2', color);
-    return `${header}\n${paint(coverageLine, '2', color)}\n${paint('ok', '32', color)}  No drift found.${ignoredNote}${suffix}\n`;
+    const status = `${paint('ok', '32', color)}  No drift found.${ignoredNote}${suffix}`;
+    return [header, ...coverageLines, status, ''].join('\n');
   }
 
   const byKind = new Map<FindingKind, Finding[]>();
@@ -164,7 +168,7 @@ export function formatTextReport(
     parts.push(`${summary.ignored} ignored`);
   }
   lines.push(paint('----------------------------------------------------------------', '2', color));
-  lines.push(paint(coverageLine, '2', color));
+  lines.push(...coverageLines);
   if (summary.total === 0) {
     if (summary.unverifiable > 0) {
       lines.push(

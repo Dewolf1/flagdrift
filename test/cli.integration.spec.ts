@@ -332,21 +332,23 @@ process.exit(2);
     });
   });
 
-  it('prints zero-coverage message (exit 0 default, exit 2 with --require-coverage)', async () => {
+  it.each([
+    { flags: [], exitCode: 0 },
+    { flags: ['--require-coverage'], exitCode: 2 },
+    { flags: ['--strict'], exitCode: 1 },
+    { flags: ['--strict', '--require-coverage'], exitCode: 2 },
+  ])('prints the zero-coverage message with $flags and exits $exitCode', async ({ flags, exitCode }) => {
     await withWorkspace(async (dir) => {
       const readme = path.join(dir, 'README.md');
       await writeFile(readme, '# Docs without CLI examples\n', 'utf8');
-
-      const defaultRes = await runFlagdrift(['--cli', `node ${MOCK_CLI}`, '--docs', readme], dir);
-      expect(defaultRes.exitCode, defaultRes.stderr).toBe(0);
-      expect(defaultRes.stdout).toContain('Nothing to check: no CLI invocations found in docs');
-
-      const reqRes = await runFlagdrift(
-        ['--cli', `node ${MOCK_CLI}`, '--docs', readme, '--require-coverage'],
-        dir,
-      );
-      expect(reqRes.exitCode, reqRes.stderr).toBe(2);
-      expect(reqRes.stdout).toContain('Nothing to check: no CLI invocations found in docs');
+      const args = ['--cli', `node "${MOCK_CLI}"`, '--docs', readme, ...flags];
+      const result = await runFlagdrift(args, dir);
+      expect(result.exitCode, result.stderr).toBe(exitCode);
+      expect(result.stdout).toContain('Nothing to check: no CLI invocations found in docs');
+      if (flags.includes('--strict')) {
+        expect(result.stdout).toContain('Undocumented flags');
+        expect(result.stdout).toContain('--config');
+      }
     });
   });
 
