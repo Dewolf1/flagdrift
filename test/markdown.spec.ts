@@ -79,5 +79,70 @@ describe('extractFencedBlocks', () => {
     expect(isShellBlock(blocks[0]!)).toBe(false);
     expect(isShellBlock(blocks[1]!)).toBe(true);
   });
-});
+  it('extracts backtick and tilde fences indented inside list items with stripped indentation', () => {
+    const md = [
+      '1. Step one',
+      '    ```sh',
+      '    mytool --bogus',
+      '      --nested-arg',
+      '    ```',
+      '',
+      '- Outer',
+      '  - Inner',
+      '      ~~~bash',
+      '      mytool --ok',
+      '      ~~~',
+    ].join('\n');
 
+    const blocks = extractFencedBlocks('README.md', md);
+    expect(blocks).toHaveLength(2);
+
+    expect(blocks[0]?.infoLang).toBe('sh');
+    expect(blocks[0]?.startLine).toBe(2);
+    expect(blocks[0]?.endLine).toBe(5);
+    expect(blocks[0]?.lines).toEqual(['mytool --bogus', '  --nested-arg']);
+
+    expect(blocks[1]?.infoLang).toBe('bash');
+    expect(blocks[1]?.startLine).toBe(9);
+    expect(blocks[1]?.endLine).toBe(11);
+    expect(blocks[1]?.lines).toEqual(['mytool --ok']);
+  });
+
+  it('extracts fenced blocks inside single and nested blockquotes with accurate line numbers', () => {
+    const md = [
+      '> Note:',
+      '> ```sh',
+      '> mytool --quoted',
+      '> ```',
+      '',
+      '> > ~~~console',
+      '> > $ mytool --deep',
+      '> > ~~~',
+    ].join('\n');
+
+    const blocks = extractFencedBlocks('guide.md', md);
+    expect(blocks).toHaveLength(2);
+
+    expect(blocks[0]?.infoLang).toBe('sh');
+    expect(blocks[0]?.startLine).toBe(2);
+    expect(blocks[0]?.endLine).toBe(4);
+    expect(blocks[0]?.lines).toEqual(['mytool --quoted']);
+
+    expect(blocks[1]?.infoLang).toBe('console');
+    expect(blocks[1]?.startLine).toBe(6);
+    expect(blocks[1]?.endLine).toBe(8);
+    expect(blocks[1]?.lines).toEqual(['$ mytool --deep']);
+  });
+
+  it('does not treat standalone 4-space indented code blocks outside lists as fenced blocks', () => {
+    const md = [
+      'Regular paragraph.',
+      '',
+      '    ```sh',
+      '    mytool --indented-code-block',
+      '    ```',
+    ].join('\n');
+
+    expect(extractFencedBlocks('README.md', md)).toEqual([]);
+  });
+});
