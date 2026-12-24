@@ -352,6 +352,41 @@ process.exit(2);
     });
   });
 
+  it.each(['0', '-1', 'abc', '1.5', ''])(
+    'rejects --timeout=%j with exit 2 and a clear message, in text and JSON',
+    async (value) => {
+      await withWorkspace(async (dir) => {
+        const readme = path.join(dir, 'README.md');
+        await writeFile(readme, '# Docs\n', 'utf8');
+        const args = ['--cli', `node "${MOCK_CLI}"`, '--docs', readme, `--timeout=${value}`];
+
+        const text = await runFlagdrift(args, dir);
+        expect(text.exitCode).toBe(2);
+        expect(text.stderr).toContain(`Invalid --timeout value "${value}"`);
+
+        const json = await runFlagdrift([...args, '--json'], dir);
+        expect(json.exitCode).toBe(2);
+        const errJson = JSON.parse(json.stderr) as { error: string };
+        expect(errJson.error).toContain(`Invalid --timeout value "${value}"`);
+      });
+    },
+  );
+
+  it('uses --timeout for each run of the CLI', async () => {
+    await withWorkspace(async (dir) => {
+      const readme = path.join(dir, 'README.md');
+      await writeFile(readme, '```sh\nslow-cli.mjs\n```\n', 'utf8');
+
+      const result = await runFlagdrift(
+        ['--cli', `node "${SLOW_CLI}"`, '--docs', readme, '--timeout', '200', '--json'],
+        dir,
+      );
+      expect(result.exitCode).toBe(2);
+      const errJson = JSON.parse(result.stderr) as { error: string };
+      expect(errJson.error).toMatch(/timed out after 200ms/);
+    });
+  });
+
   it('fails with runtime error when root --help times out', async () => {
     await withWorkspace(async (dir) => {
       const readme = path.join(dir, 'README.md');

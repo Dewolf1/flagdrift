@@ -33,4 +33,23 @@ describe('action.yml docs input parsing', () => {
       'docs/my guide/intro.md',
     ]);
   });
+
+  it.each([
+    ['', []],
+    ['15000', ['--timeout=15000']],
+  ])('passes the timeout input %j on as %j', (timeout, expected) => {
+    const actionYml = readFileSync(path.resolve('action.yml'), 'utf8');
+    const timeoutMatch = actionYml.match(/if \[\[ -n "\$INPUT_TIMEOUT" \]\]; then[\s\S]*?fi/);
+    expect(timeoutMatch).not.toBeNull();
+
+    const script = ['set -euo pipefail', 'args=()', timeoutMatch![0], 'printf "%s\n" "${args[@]}"'].join(
+      '\n',
+    );
+    const output = execFileSync('bash', ['-c', script], {
+      env: { ...process.env, INPUT_TIMEOUT: timeout },
+      encoding: 'utf8',
+    });
+
+    expect(output.split('\n').filter((line) => line.length > 0)).toEqual(expected);
+  });
 });

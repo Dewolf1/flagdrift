@@ -28,6 +28,10 @@ inputs:
     description: Exit 2 when zero CLI invocations are found in scanned docs.
     required: false
     default: 'false'
+  timeout:
+    description: Time limit in milliseconds for each run of the CLI (--help and probes). Leave empty for the default of 5000.
+    required: false
+    default: ''
 
 runs:
   using: composite
@@ -41,6 +45,7 @@ runs:
         INPUT_LENIENT: ${{ inputs.lenient }}
         INPUT_FAIL_ON_UNVERIFIED: ${{ inputs.fail-on-unverified }}
         INPUT_REQUIRE_COVERAGE: ${{ inputs.require-coverage }}
+        INPUT_TIMEOUT: ${{ inputs.timeout }}
       run: |
         set -euo pipefail
         args=(--cli "$INPUT_CLI")
@@ -63,6 +68,9 @@ runs:
         fi
         if [[ "$INPUT_REQUIRE_COVERAGE" == "true" ]]; then
           args+=(--require-coverage)
+        fi
+        if [[ -n "$INPUT_TIMEOUT" ]]; then
+          args+=("--timeout=$INPUT_TIMEOUT")
         fi
 
         if [[ ! -f "$GITHUB_ACTION_PATH/dist/cli.js" ]]; then

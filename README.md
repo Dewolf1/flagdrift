@@ -30,7 +30,7 @@ npx flagdrift --cli "./bin/mytool" --docs README.md
 ```text
 flagdrift --cli <cmd> --docs <path> [--docs <path> ...] [--ignore-flag <flag> ...]
           [--probe | --no-probe] [--lenient] [--fail-on-unverified]
-          [--require-coverage] [--strict] [--run] [--json]
+          [--require-coverage] [--strict] [--run] [--timeout <ms>] [--json]
 ```
 
 | Option | Description |
@@ -44,7 +44,8 @@ flagdrift --cli <cmd> --docs <path> [--docs <path> ...] [--ignore-flag <flag> ..
 | `--fail-on-unverified` | Exit `1` when any flag is `unverifiable` (used with `--lenient`). |
 | `--require-coverage` | Exit `2` when zero CLI invocations are found in scanned docs. |
 | `--strict` | Also report undocumented flags missing from all scanned Markdown. |
-| `--run` | Execute matching CLI commands from fenced shell blocks inside a temp dir (5s hard timeout). |
+| `--run` | Execute matching CLI commands from fenced shell blocks inside a temp dir (hard timeout, see `--timeout`). |
+| `--timeout <ms>` | Time limit for each run of the CLI (`--help`, probes and `--run` examples), in milliseconds (default: `5000`). Raise it for slow-starting CLIs. |
 | `--json` | Emit machine-readable JSON on `stdout`. |
 | `-h, --help` | Show usage help. |
 | `-v, --version` | Show version number. |
@@ -93,7 +94,7 @@ ok  No drift found. (1 ignored)  (examples skipped; pass --run to execute)
 
 ## GitHub Action
 
-This repository ships a composite action at [action.yml](./action.yml) with inputs `cli`, `docs`, `strict`, `lenient`, `fail-on-unverified`, and `require-coverage`. It intentionally does **not** expose `--run`.
+This repository ships a composite action at [action.yml](./action.yml) with inputs `cli`, `docs`, `strict`, `lenient`, `fail-on-unverified`, `require-coverage`, and `timeout`. It intentionally does **not** expose `--run`.
 
 ```yaml
 name: Doc Drift Check
@@ -131,8 +132,8 @@ jobs:
 
 ## Security note (`--probe` and `--run`)
 
-- **`--probe` (default on):** invokes `<cli> <subcommand> <flag> [placeholder] --help` directly with `shell: false`, `stdin: 'ignore'`, a 1 MiB output cap, and a 5-second hard timeout with POSIX process-group cleanup (`SIGTERM` → `SIGKILL`). Pass `--no-probe` if your target CLI performs side effects even when `--help` is passed.
-- **`--run` is NOT a sandbox:** `--run` executes matching CLI commands from your Markdown docs directly on the host with the invoking user's OS permissions. Although `flagdrift` uses `shell: false`, redirects `HOME`/`TMPDIR`/`XDG_*` into a temporary directory, blocks dangerous environment overrides (`PATH`, `LD_*`, `DYLD_*`, `NODE_OPTIONS`, etc.), and enforces a 5-second hard timeout, it is **not** a container, VM, or seccomp sandbox. **Never run `flagdrift --run` on untrusted pull requests or untrusted repositories.**
+- **`--probe` (default on):** invokes `<cli> <subcommand> <flag> [placeholder] --help` directly with `shell: false`, `stdin: 'ignore'`, a 1 MiB output cap, and a hard timeout (5 seconds unless `--timeout` sets another) with POSIX process-group cleanup (`SIGTERM` → `SIGKILL`). Pass `--no-probe` if your target CLI performs side effects even when `--help` is passed.
+- **`--run` is NOT a sandbox:** `--run` executes matching CLI commands from your Markdown docs directly on the host with the invoking user's OS permissions. Although `flagdrift` uses `shell: false`, redirects `HOME`/`TMPDIR`/`XDG_*` into a temporary directory, blocks dangerous environment overrides (`PATH`, `LD_*`, `DYLD_*`, `NODE_OPTIONS`, etc.), and enforces a hard timeout (`--timeout`, 5 seconds by default), it is **not** a container, VM, or seccomp sandbox. **Never run `flagdrift --run` on untrusted pull requests or untrusted repositories.**
 
 ## Benchmark summary (Rounds 3–6)
 
