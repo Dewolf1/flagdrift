@@ -10,7 +10,7 @@ import { loadIgnoredFlags } from './ignore.js';
 import { formatJsonError, formatJsonReport, formatTextReport } from './reporter.js';
 import { DEFAULT_TIMEOUT_MS, FlagDriftError } from './types.js';
 
-const USAGE_TEXT = `Usage: flagdrift --cli <cmd> --docs <path> [--docs <path> ...] [--ignore-flag <flag> ...] [--probe | --no-probe] [--lenient] [--fail-on-unverified] [--require-coverage] [--strict] [--run] [--json]
+const USAGE_TEXT = `Usage: flagdrift --cli <cmd> --docs <path> [--docs <path> ...] [--ignore-flag <flag> ...] [--probe | --no-probe] [--lenient] [--fail-on-unverified] [--require-coverage] [--strict] [--run] [--timeout <ms>] [--json]
 
 Fail CI when Markdown docs disagree with what a CLI actually accepts.
 
@@ -24,7 +24,8 @@ Options:
   --fail-on-unverified  Exit 1 when any flag is unverifiable (use with --lenient)
   --require-coverage    Exit 2 when zero CLI invocations are found in scanned docs
   --strict              Also report undocumented flags missing from all scanned markdown
-  --run                 Execute matching example commands inside a temp dir (5s timeout)
+  --run                 Execute matching example commands inside a temp dir (see --timeout)
+  --timeout <ms>        Time limit for each run of the CLI: --help, probes and --run examples (default: 5000)
   --json                Output machine-readable JSON to stdout
   -h, --help            Show this help message
   -v, --version         Show version number
@@ -72,6 +73,19 @@ function normalizeIgnoreFlagArgs(argv: string[]): string[] {
   return result;
 }
 
+/** Parses `--timeout <ms>`: a positive whole number of milliseconds, or the default when absent. */
+function parseTimeoutOption(value: string | undefined): number {
+  if (value === undefined) return DEFAULT_TIMEOUT_MS;
+  const trimmed = value.trim();
+  const timeoutMs = Number(trimmed);
+  if (!/^\d+$/.test(trimmed) || !Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) {
+    throw new FlagDriftError(
+      `Invalid --timeout value "${value}": expected a positive whole number of milliseconds (e.g. 10000).`,
+    );
+  }
+  return timeoutMs;
+}
+
 function resolveProbeOption(argv: string[]): boolean {
   let probe = true;
   for (const token of argv) {
@@ -101,6 +115,7 @@ export async function runCli(argv: string[]): Promise<number> {
         'require-coverage': { type: 'boolean', default: false },
         strict: { type: 'boolean', default: false },
         run: { type: 'boolean', default: false },
+        timeout: { type: 'string' },
         json: { type: 'boolean', default: false },
         help: { type: 'boolean', short: 'h', default: false },
         version: { type: 'boolean', short: 'v', default: false },
@@ -119,6 +134,8 @@ export async function runCli(argv: string[]): Promise<number> {
       process.stdout.write(`${readPackageVersion()}\n`);
       return 0;
     }
+
+    const timeoutMs = parseTimeoutOption(values.timeout);
 
     if (!values.cli) {
       throw new FlagDriftError('Missing required option: --cli <cmd>');
@@ -147,7 +164,7 @@ export async function runCli(argv: string[]): Promise<number> {
       failOnUnverified: values['fail-on-unverified'],
       requireCoverage: values['require-coverage'],
       runExamples: values.run,
-      timeoutMs: DEFAULT_TIMEOUT_MS,
+      timeoutMs,
     });
 
     if (jsonMode) {
