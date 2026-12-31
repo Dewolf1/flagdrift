@@ -56,6 +56,15 @@ const sampleDriftReport: DriftReport = {
 };
 
 describe('reporter', () => {
+  it('lists skipped paths separately from the scanned docs only when there are exclusions', () => {
+    const report = { ...sampleDriftReport, excludedPaths: ['CHANGELOG.md', 'docs/archive'] };
+    expect(formatTextReport(report, { color: false })).toContain(
+      '(README.md)\nExcluded (2)  CHANGELOG.md, docs/archive',
+    );
+    expect(formatTextReport(sampleDriftReport)).not.toContain('Excluded');
+    expect(JSON.parse(formatJsonReport(sampleDriftReport))).not.toHaveProperty('excludedPaths');
+  });
+
   it('renders a plain diff-style report without ANSI codes when color is disabled', () => {
     const out = formatTextReport(sampleDriftReport, { color: false });
     expect(out).not.toMatch(/\u001b\[/);

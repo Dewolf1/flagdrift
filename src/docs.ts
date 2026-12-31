@@ -1,5 +1,6 @@
 import { readdir, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { createDocExcluder } from './exclude.js';
 import { FlagDriftError } from './types.js';
 
 const IGNORED_DIRS = new Set(['node_modules', '.git', 'dist', 'dist-test']);
@@ -7,8 +8,9 @@ const MARKDOWN_EXTENSIONS = new Set(['.md', '.markdown']);
 
 async function walkMarkdownFiles(
   dirPath: string,
-  results: string[],
+  results: Set<string>,
   visitedDirs: Set<string>,
+  skip: (file: string, directory: boolean) => boolean,
 ): Promise<void> {
   let entries;
   try {
@@ -23,8 +25,11 @@ async function walkMarkdownFiles(
 
   for (const entry of entries) {
     const fullPath = path.join(dirPath, entry.name);
-    if (entry.isDirectory()) {
-      if (IGNORED_DIRS.has(entry.name)) continue;
+    const target = entry.isSymbolicLink() ? await stat(fullPath).catch(() => undefined) : entry;
+    if (!target) continue;
+
+    if (target.isDirectory()) {
+      if (IGNORED_DIRS.has(entry.name) || skip(fullPath, true)) continue;
       let canonical: string;
       try {
         canonical = await realpath(fullPath);
@@ -33,46 +38,33 @@ async function walkMarkdownFiles(
       }
       if (visitedDirs.has(canonical)) continue;
       visitedDirs.add(canonical);
-      await walkMarkdownFiles(fullPath, results, visitedDirs);
-    } else if (entry.isFile()) {
+      await walkMarkdownFiles(fullPath, results, visitedDirs, skip);
+    } else if (target.isFile()) {
       const ext = path.extname(entry.name).toLowerCase();
-      if (MARKDOWN_EXTENSIONS.has(ext)) {
-        results.push(fullPath);
-      }
-    } else if (entry.isSymbolicLink()) {
-      let targetStat;
-      try {
-        targetStat = await stat(fullPath);
-      } catch {
-        continue;
-      }
-      if (targetStat.isDirectory()) {
-        if (IGNORED_DIRS.has(entry.name)) continue;
-        let canonical: string;
-        try {
-          canonical = await realpath(fullPath);
-        } catch {
-          continue;
-        }
-        if (visitedDirs.has(canonical)) continue;
-        visitedDirs.add(canonical);
-        await walkMarkdownFiles(fullPath, results, visitedDirs);
-      } else if (targetStat.isFile()) {
-        const ext = path.extname(entry.name).toLowerCase();
-        if (MARKDOWN_EXTENSIONS.has(ext)) {
-          results.push(fullPath);
-        }
+      if (MARKDOWN_EXTENSIONS.has(ext) && !skip(fullPath, false)) {
+        results.add(fullPath);
       }
     }
   }
 }
 
-export async function resolveDocFiles(docArgs: string[]): Promise<string[]> {
+export async function resolveDocFiles(
+  docArgs: string[],
+  exclude: string[] = [],
+  onExcluded?: (file: string) => void,
+): Promise<string[]> {
   if (docArgs.length === 0) {
     throw new FlagDriftError('At least one --docs <path> argument is required.');
   }
 
   const found = new Set<string>();
+  const excluded = new Set<string>();
+  const matches = createDocExcluder(exclude, docArgs);
+  function skip(file: string, directory: boolean): boolean {
+    if (!matches(file, directory)) return false;
+    excluded.add(file);
+    return true;
+  }
 
   for (const rawArg of docArgs) {
     const resolved = path.resolve(rawArg);
@@ -86,19 +78,16 @@ export async function resolveDocFiles(docArgs: string[]): Promise<string[]> {
     }
 
     if (stats.isDirectory()) {
-      const nested: string[] = [];
+      if (skip(resolved, true)) continue;
       const visitedDirs = new Set<string>();
       try {
         visitedDirs.add(await realpath(resolved));
       } catch {
         visitedDirs.add(resolved);
       }
-      await walkMarkdownFiles(resolved, nested, visitedDirs);
-      for (const file of nested) {
-        found.add(file);
-      }
+      await walkMarkdownFiles(resolved, found, visitedDirs, skip);
     } else if (stats.isFile()) {
-      found.add(resolved);
+      if (!skip(resolved, false)) found.add(resolved);
     } else {
       throw new FlagDriftError(`Unsupported docs path type: "${rawArg}"`);
     }
@@ -106,7 +95,11 @@ export async function resolveDocFiles(docArgs: string[]): Promise<string[]> {
 
   const files = [...found].sort((a, b) => a.localeCompare(b));
   if (files.length === 0) {
+    if (excluded.size > 0) {
+      throw new FlagDriftError('No Markdown files remain after applying --exclude patterns.');
+    }
     throw new FlagDriftError('No Markdown files found in the provided --docs paths.');
   }
+  if (onExcluded) [...excluded].sort((a, b) => a.localeCompare(b)).forEach(onExcluded);
   return files;
 }
