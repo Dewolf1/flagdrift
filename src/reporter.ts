@@ -76,7 +76,11 @@ export function formatTextReport(
   const color = options.color ?? defaultColorEnabled();
   const normalized = normalizeReportPaths(report);
   const docsLabel = normalized.docs.join(', ');
-  const header = `${paint('flagdrift', '1', color)}  ${normalized.cli}  ${paint(`(${docsLabel})`, '2', color)}`;
+  let header = `${paint('flagdrift', '1', color)}  ${normalized.cli}  ${paint(`(${docsLabel})`, '2', color)}`;
+
+  if (normalized.excludedPaths?.length) {
+    header += `\nExcluded (${normalized.excludedPaths.length})  ${normalized.excludedPaths.join(', ')}`;
+  }
 
   const { coverage } = normalized;
   const coverageLine = `Checked ${coverage.checkedFlags} flag${coverage.checkedFlags === 1 ? '' : 's'} in ${coverage.checkedExamples} example${coverage.checkedExamples === 1 ? '' : 's'}.`;

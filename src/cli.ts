@@ -10,13 +10,14 @@ import { loadIgnoredFlags } from './ignore.js';
 import { formatJsonError, formatJsonReport, formatTextReport } from './reporter.js';
 import { DEFAULT_TIMEOUT_MS, FlagDriftError } from './types.js';
 
-const USAGE_TEXT = `Usage: flagdrift --cli <cmd> --docs <path> [--docs <path> ...] [--ignore-flag <flag> ...] [--probe | --no-probe] [--lenient] [--fail-on-unverified] [--require-coverage] [--strict] [--run] [--timeout <ms>] [--json]
+const USAGE_TEXT = `Usage: flagdrift --cli <cmd> --docs <path> [--docs <path> ...] [--exclude <pattern> ...] [--ignore-flag <flag> ...] [--probe | --no-probe] [--lenient] [--fail-on-unverified] [--require-coverage] [--strict] [--run] [--timeout <ms>] [--json]
 
 Fail CI when Markdown docs disagree with what a CLI actually accepts.
 
 Options:
   --cli <cmd>           Target CLI executable or command (e.g. "./bin/mytool")
   --docs <path>         Markdown file or directory to inspect (repeatable)
+  --exclude <pattern>   Skip matching files or directories (repeatable; supports *, ? and **)
   --ignore-flag <flag>  Ignore a flag in drift checks (repeatable; also reads .flagdriftignore)
   --probe               Probe missing flags via \`<cli> <sub> <flag> [placeholder] --help\` (default: on)
   --no-probe            Disable probing missing flags against the CLI binary
@@ -107,6 +108,7 @@ export async function runCli(argv: string[]): Promise<number> {
       options: {
         cli: { type: 'string' },
         docs: { type: 'string', multiple: true },
+        exclude: { type: 'string', multiple: true },
         'ignore-flag': { type: 'string', multiple: true },
         probe: { type: 'boolean', default: true },
         'no-probe': { type: 'boolean', default: false },
@@ -146,17 +148,18 @@ export async function runCli(argv: string[]): Promise<number> {
     }
 
     const cliSpec = resolveCliSpec(values.cli);
-    const docFiles = await resolveDocFiles(values.docs);
+    const excludedPaths: string[] = [];
+    const docFiles = await resolveDocFiles(values.docs, values.exclude, (file) => excludedPaths.push(file));
     const ignoreFlags = await loadIgnoredFlags(values['ignore-flag'] ?? [], process.cwd());
-    const displayDocs = docFiles.map((file) => {
+    const displayPath = (file: string) => {
       const rel = path.relative(process.cwd(), file);
       return rel.length > 0 && !rel.startsWith('..') ? rel : file;
-    });
+    };
 
     const report = await analyzeDrift({
       cliSpec,
       docFiles,
-      displayDocs,
+      displayDocs: docFiles.map(displayPath),
       ignoreFlags,
       strict: values.strict,
       probe,
@@ -166,6 +169,8 @@ export async function runCli(argv: string[]): Promise<number> {
       runExamples: values.run,
       timeoutMs,
     });
+
+    if (excludedPaths.length > 0) report.excludedPaths = excludedPaths.map(displayPath);
 
     if (jsonMode) {
       process.stdout.write(formatJsonReport(report));

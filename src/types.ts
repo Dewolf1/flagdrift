@@ -58,6 +58,7 @@ export interface DriftReport {
   schemaVersion: 1;
   cli: string;
   docs: string[];
+  excludedPaths?: string[];
   ranExamples: boolean;
   strict: boolean;
   probed: boolean;

@@ -70,3 +70,68 @@ describe('resolveDocFiles symlink handling', () => {
     expect(files).toEqual([mdFile]);
   });
 });
+
+describe('resolveDocFiles exclusions', () => {
+  function writeDocs(root: string, names: string[]): string[] {
+    return names.map((name) => {
+      const file = path.join(root, name);
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, '# docs\n');
+      return file;
+    });
+  }
+
+  it('combines basenames, directories and path globs without excluding similarly named paths', async () => {
+    const root = makeTempDir();
+    const kept = writeDocs(root, ['README.md', 'docs/archive-new/guide.md', 'docs/releases/nested/v1.md']);
+    writeDocs(root, ['CHANGELOG.md', 'docs/CHANGELOG.md', 'docs/archive/old.markdown',
+      'docs/releases/v1.md', 'dist/ignored.md', 'node_modules/ignored.md']);
+
+    const files = await resolveDocFiles([root], ['CHANGELOG.md', 'archive', 'docs/releases/*.md']);
+    expect(files).toEqual(kept.sort((a, b) => a.localeCompare(b)));
+  });
+
+  it('matches ** at zero or more levels, ? within a name, and regex punctuation literally', async () => {
+    const root = makeTempDir();
+    const kept = writeDocs(root, ['releases/v10.md', 'releases/v2Xmd.md', 'docs/v1.md']);
+    writeDocs(root, ['releases/v1.md', 'docs/older/releases/v2.md', 'docs/draft (a)+[1].md']);
+    const files = await resolveDocFiles([root], ['**/releases/v?.md', 'draft (a)+[1].md']);
+    expect(files).toEqual(kept.sort((a, b) => a.localeCompare(b)));
+  });
+
+  it('keeps overlapping inputs from reintroducing excluded documents', async () => {
+    const root = makeTempDir();
+    const [guide, old] = writeDocs(root, ['docs/guide.md', 'docs/archive/older/old.md']);
+    const docs = path.join(root, 'docs');
+    const files = await resolveDocFiles(
+      [old!, path.join(docs, 'archive'), docs, root], ['.\\docs\\archive\\**'],
+    );
+    expect(files).toEqual([guide]);
+  });
+
+  it('skips an excluded directory alias without hiding the allowed path to its target', async () => {
+    const root = makeTempDir();
+    const [guide] = writeDocs(root, ['current/guide.md']);
+    symlinkSync(path.join(root, 'current'), path.join(root, 'archive'), 'junction');
+    const skipped: string[] = [];
+    const files = await resolveDocFiles([root], ['archive/'], (file) => skipped.push(file));
+    expect(files).toEqual([guide]);
+    expect(skipped).toEqual([path.join(root, 'archive')]);
+  });
+
+  it('keeps literal files when an exclusion ends with a directory separator', async () => {
+    const root = makeTempDir();
+    const [guide, old] = writeDocs(root, ['guide.md', 'old.md']);
+    const files = await resolveDocFiles([root], ['guide.md/', old!]);
+    expect(files).toEqual([guide]);
+  });
+
+  it('distinguishes exclusion from missing and empty input', async () => {
+    const root = makeTempDir();
+    await expect(resolveDocFiles([root], ['*.md'])).rejects.toThrow(/No Markdown files found/);
+    await expect(resolveDocFiles([path.join(root, 'missing.md')], ['*.md'])).rejects.toThrow(/not found/);
+    const files = writeDocs(root, ['one.md', 'two.markdown']);
+    await expect(resolveDocFiles(files, ['*.md', '*.markdown'])).rejects.toThrow(/--exclude/);
+    await expect(resolveDocFiles(files, ['   '])).rejects.toThrow(/--exclude/);
+  });
+});

@@ -28,8 +28,8 @@ npx flagdrift --cli "./bin/mytool" --docs README.md
 ### Options
 
 ```text
-flagdrift --cli <cmd> --docs <path> [--docs <path> ...] [--ignore-flag <flag> ...]
-          [--probe | --no-probe] [--lenient] [--fail-on-unverified]
+flagdrift --cli <cmd> --docs <path> [--docs <path> ...] [--exclude <pattern> ...]
+          [--ignore-flag <flag> ...] [--probe | --no-probe] [--lenient] [--fail-on-unverified]
           [--require-coverage] [--strict] [--run] [--timeout <ms>] [--json]
 ```
 
@@ -37,6 +37,7 @@ flagdrift --cli <cmd> --docs <path> [--docs <path> ...] [--ignore-flag <flag> ..
 | --- | --- |
 | `--cli <cmd>` | Target CLI executable or command (e.g. `./bin/mytool`, `rg`, or `node ./dist/cli.js`). |
 | `--docs <path>` | Markdown file or directory to scan (repeatable). |
+| `--exclude <pattern>` | Skip matching files or directories before analyzing the docs (repeatable). |
 | `--ignore-flag <flag>` | Ignore a flag in drift checks (repeatable; also auto-reads `.flagdriftignore` in cwd). |
 | `--probe` | Probe missing flags via `<cli> <sub> <flag> [placeholder] --help` (default: on). |
 | `--no-probe` | Disable probing missing flags against the CLI binary. |
@@ -51,6 +52,20 @@ flagdrift --cli <cmd> --docs <path> [--docs <path> ...] [--ignore-flag <flag> ..
 | `-v, --version` | Show version number. |
 
 Set `NO_COLOR=1` (or pipe stdout) for plain text output without ANSI escapes.
+
+### Excluding historical docs
+
+Keep old examples out of the check without ignoring the same flags in current guides.
+
+```sh
+npx flagdrift --cli "./bin/mytool" --docs . --exclude CHANGELOG.md --exclude "docs/archive/**" --exclude "**/release-*.md"
+```
+
+- A name such as `CHANGELOG.md` or `archive` matches a file or directory at any depth. A trailing slash selects directories only.
+- Paths such as `docs/archive/**` match relative to the working directory or any `--docs` directory. Absolute paths work too. Use `/` or `\` as separators and quote patterns so your shell passes them unchanged.
+- Matching is case-sensitive. `*` matches zero or more characters within a name, `?` matches one, and a whole `**` segment spans zero or more directories. Other characters are literal.
+
+Any matching pattern skips the path, even if it is also passed explicitly. Excluded directories are skipped as a whole. The report lists skipped paths (`excludedPaths` in JSON) only when there are matches. If no files remain, flagdrift exits with code `2`.
 
 ### Exit codes
 

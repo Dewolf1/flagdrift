@@ -34,6 +34,65 @@ async function runFlagdrift(args: string[], cwd: string) {
 }
 
 describe('flagdrift end-to-end', () => {
+  it('filters docs before checking examples and reports only matching exclusions', async () => {
+    await withWorkspace(async (dir) => {
+      await mkdir(path.join(dir, 'docs', 'archive'), { recursive: true });
+      const drift = '```sh\nmock-cli.mjs --removed\n```\n';
+      await writeFile(path.join(dir, 'CHANGELOG.md'), drift);
+      await writeFile(path.join(dir, 'docs', 'archive', 'old.md'), drift);
+      await writeFile(path.join(dir, 'docs', 'release notes.markdown'), drift);
+      await writeFile(path.join(dir, 'guide.md'), '```sh\nmock-cli.mjs --verbose\n```\n');
+      const args = [
+        '--cli', `node "${MOCK_CLI}"`, '--docs', '.', '--docs', 'docs',
+        '--exclude', 'CHANGELOG.md', '--exclude', 'docs/archive/**', '--exclude=release *.markdown',
+      ];
+      const result = await runFlagdrift([...args, '--json'], dir);
+      expect(result.exitCode, result.stderr).toBe(0);
+      const report = JSON.parse(result.stdout) as DriftReport;
+      expect(report.docs).toEqual(['guide.md']);
+      expect(report.coverage).toMatchObject({ docsTotal: 1, checkedExamples: 1 });
+      expect(report.excludedPaths).toEqual([
+        'CHANGELOG.md', path.join('docs', 'archive'), path.join('docs', 'release notes.markdown'),
+      ]);
+    });
+  });
+
+  it('still reports drift for a retained document when no exclusion matches', async () => {
+    await withWorkspace(async (dir) => {
+      await writeFile(path.join(dir, 'guide.md'), '```sh\nmock-cli.mjs --removed\n```\n');
+      const result = await runFlagdrift(
+        ['--cli', `node "${MOCK_CLI}"`, '--docs', '.', '--exclude', 'guides/**', '--json', '--no-probe'],
+        dir,
+      );
+      expect(result.exitCode, result.stderr).toBe(1);
+      const report = JSON.parse(result.stdout) as DriftReport;
+      expect(report).not.toHaveProperty('excludedPaths');
+      expect(report.summary.phantomFlags).toBe(1);
+    });
+  });
+
+  it('rejects a blank pattern as a usage error', async () => {
+    await withWorkspace(async (dir) => {
+      const result = await runFlagdrift(['--cli', 'unused-cli', '--docs', '.', '--exclude=  '], dir);
+      expect(result.exitCode).toBe(2);
+      expect(result.stderr).toMatch(/--exclude.*non-empty/);
+    });
+  });
+
+  it('exits 2 before running the target when all Markdown is excluded', async () => {
+    await withWorkspace(async (dir) => {
+      await writeFile(path.join(dir, 'CHANGELOG.md'), '# old flags');
+      const args = ['--cli', 'unused-cli', '--docs', '.', '--exclude', '**/*.md'];
+      const result = await runFlagdrift([...args, '--json'], dir);
+      expect(result.exitCode).toBe(2);
+      expect(result.stdout).toBe('');
+      expect(JSON.parse(result.stderr).error).toMatch(/Markdown.*--exclude/);
+      const text = await runFlagdrift(args, dir);
+      expect(text.exitCode).toBe(2);
+      expect(text.stderr).toMatch(/Markdown.*--exclude/);
+    });
+  });
+
   it('exits 0 for clean docs via ./bin/mytool and ignores prose, inline code, and non-shell blocks', async () => {
     await withWorkspace(async (dir) => {
       const binDir = path.join(dir, 'bin');
